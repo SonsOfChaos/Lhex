@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>Ventas de ilustraciones</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Inventario y ventas para ferias, sin internet.">
+<meta name="description" content="Inventario, ventas y gastos para ferias, sin internet.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffc628" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#5a3d8c" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ventas">
@@ -20,16 +20,17 @@
 <g stroke="var(--ink)" stroke-width="3"><path d="M66 106l44 4-4 56-44-4z" fill="#8fd3f4"/><path d="M290 110l44-4 4 56-44 4z" fill="#ffd9e2"/></g>
 <path d="M72 154q4-26 14-26 12 4 11 29z" fill="#e2603a"/><path d="M301 157l12-32 17 29z" fill="#7a4fc0"/><svg x="125" y="86" width="150" height="150" data-pet="hola"></svg><path d="M40 206h320v54H40z" fill="#7a4fc0"/><path d="M40 206h320v13H40z" fill="#5a3594"/>
 <g stroke="var(--ink)" stroke-width="3"><path d="M58 18h47L95 66a26 26 0 0 1-65 0z" fill="#ffc628"/><path d="M105 18h48l-3 48a27 27 0 0 1-55 0z" fill="#fff"/><path d="M153 18h47v48a25 25 0 0 1-50 0z" fill="#ffc628"/><path d="M200 18h47l3 48a25 25 0 0 1-50 0z" fill="#fff"/><path d="M247 18h48l10 48a27 27 0 0 1-55 0z" fill="#ffc628"/><path d="M295 18h47l28 48a32 32 0 0 1-65 0z" fill="#fff"/></g></svg>
-<h2 id="hey"></h2><p>Te ayudo a montar tu puesto. Agrega la foto, el artículo, el grupo, el precio y cuántas tienes. Después solo tocas la foto para venderla.</p><button class="pri" data-new>Agregar ilustraciones</button></div>
+<h2 id="hey"></h2><p>Te ayudo a montar tu puesto. Agrega la foto, el artículo, el grupo, el precio y cuántas tienes. Después solo tocas la foto para venderla.</p><button class="pri" data-new>Agregar ilustraciones</button><button class="sec" data-restore>Ya tengo una copia</button></div>
 <div id="vCat" hidden><div class="head" id="invH"><div id="invSum"></div><button class="pri" data-new>Agregar</button></div>
 <div class="tools"><input class="find" id="find" type="search" placeholder="Buscar en todo" aria-label="Buscar en todo" autocomplete="off"><div class="chips" id="chips"></div></div><div id="cat"></div></div>
-<div id="vLog" hidden><div id="bk" class="head"></div><label for="per">Mostrar</label><select id="per" style="margin-top:5px"></select><div id="log"></div></div>
+<div id="vLog" hidden><div id="bk" class="head"></div><div id="perW"><label for="per">Mostrar</label><select id="per" style="margin-top:5px"></select></div><div id="log"></div></div>
 </main>
 <div id="bar" hidden><div class="wrap"><button class="pri" id="cob"><span id="barN"></span><span class="money" id="barT"></span></button></div></div>
 <nav><div class="wrap">
 <button data-tab="Sell"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 4h18l1 5a3 3 0 0 1-6.600 0 3.400 3.400 0 0 1-6.800 0A3 3 0 0 1 2 9z"/></svg>Vender</button>
 <button data-tab="Inv"><svg viewBox="0 0 24 24"><path d="M3 7h13v14H3zM8 7V3h13v14h-5M3 17l4-4 4 4 2-2 3 3"/></svg>Inventario</button>
 <button data-tab="Log"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3.500-2-3.500 2-3.500-2L5 21zM9 8h6M9 12h6"/></svg>Ventas</button>
+<button data-tab="Exp"><svg viewBox="0 0 24 24"><path d="M3 7h15a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 7a3 3 0 0 1 3-3h10v3M16 14h1"/></svg>Gastos</button>
 <button data-tab="Sum"><svg viewBox="0 0 24 24"><path d="M4 21V11M12 21V3M20 21v-7"/></svg>Resumen</button></div></nav>
 <div id="toast" role="status" hidden><i id="toastP" hidden></i><span></span><button></button></div>
 
@@ -49,14 +50,32 @@
 <dialog id="dRen" aria-labelledby="hr"><form id="fRen"><div class="head"><h2 id="hr">Cambiar nombre</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <label for="rName">Nombre nuevo<input id="rName" maxlength="40" autocomplete="off"><small>Si escribes un nombre que ya existe, se juntan.</small></label><p class="err" id="eRen" hidden></p><button class="pri full">Guardar</button></form></dialog>
 
+<dialog id="dExp" aria-labelledby="hx"><form id="fExp"><div class="head"><h2 id="hx"></h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+<div><label for="xCat">Tipo de gasto<input id="xCat" maxlength="40" placeholder="Elige uno o escribe otro" autocomplete="off"></label><div class="chips" id="xChips"></div></div>
+<div class="two"><label for="xAmt">Monto<input id="xAmt" inputmode="decimal" autocomplete="off"></label><label for="xDate">Fecha<input id="xDate" type="date"></label></div>
+<label for="xNote">Detalle, si quieres<input id="xNote" maxlength="80" placeholder="50 pósters tamaño A3" autocomplete="off"></label>
+<div><label for="xFair">Feria, si corresponde<input id="xFair" maxlength="60" autocomplete="off"></label><div class="chips" id="fChips"></div></div>
+<p class="err" id="eExp" hidden></p><button class="pri full">Guardar</button><button type="button" class="sec full" id="xDel">Borrar gasto</button></form></dialog>
+
+<dialog id="dEnd" aria-labelledby="he"><form id="fEnd"><div class="head"><h2 id="he"></h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+<label for="eName">Nombre de la feria<input id="eName" maxlength="60" autocomplete="off"></label><div id="eInc" class="inc"></div>
+<label for="eNote">Notas, si quieres<textarea id="eNote" rows="3" maxlength="1000" placeholder="Lugar, qué se pidió, qué llevar la próxima vez"></textarea></label>
+<p class="err" id="eEnd" hidden></p><button class="pri full" id="eGo"></button><button type="button" class="sec full" id="eBack">Reabrir esta feria</button></form></dialog>
+
+<dialog id="dCats" aria-labelledby="hk"><form id="fCats"><div class="head"><h2 id="hk">Tipos de gasto</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+<p class="hint" style="margin:0">Si borras un tipo, los gastos que ya anotaste con él se conservan.</p><div id="cRows"></div><button type="button" class="sec full" id="cAdd">Agregar tipo</button>
+<p class="err" id="eCats" hidden></p><button class="pri full">Guardar</button></form></dialog>
+
 <dialog id="dGuide" aria-labelledby="hg"><div class="pad"><div class="head"><h2 id="hg"></h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <div class="say"><span id="gPet"></span><div class="bub" id="gSay"></div></div><h3>¿Qué quieres hacer?</h3><div id="gList"></div></div></dialog>
 
 <dialog id="dSet" aria-labelledby="hs"><form id="fSet"><div class="head"><h2 id="hs">Ajustes</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+<label for="sAcct">Nombre de tu puesto o cuenta<input id="sAcct" maxlength="40" autocomplete="off"><small>Sirve para reconocer tus copias.</small></label>
 <label for="sFair">Feria actual<input id="sFair" maxlength="60" autocomplete="off"><small>Las ventas nuevas quedan anotadas en esta feria. Puedes dejarlo vacío.</small></label>
 <label for="sCur">Símbolo de moneda<input id="sCur" maxlength="4" autocomplete="off"></label><label for="sPet">Nombre de la mascota<input id="sPet" maxlength="20" autocomplete="off"></label>
 <label class="chk" for="sTips"><input type="checkbox" id="sTips">Mostrar sus consejos en las pantallas</label><p class="err" id="eSet" hidden></p><button class="pri full">Guardar</button>
-<div class="box"><h3>Respaldo</h3><p class="hint">Todo vive solo en este celular. Guarda una copia después de cada feria, por si lo pierdes o lo cambias.</p>
-<button type="button" class="sec full" id="mk">Preparar copia</button><label class="sec fileb" for="imp"><span>Recuperar desde una copia</span><input type="file" id="imp" accept=".json,application/json"></label>
+<div class="box" id="bkBox"><h3>Copia y cambio de celular</h3><p class="hint">La copia lleva todo: fotos, inventario, ventas, gastos, bitácora y ajustes. Guárdala fuera de este celular, porque si borras la app se borran sus datos. Quien tenga el archivo puede ver tus cuentas.</p>
+<button type="button" class="sec full" id="mk">Preparar copia</button><div id="mkGo" class="inc" hidden><button type="button" class="pri full" id="mkShare">Enviar a Drive, WhatsApp u otra app</button><button type="button" class="sec full" id="mkSave">Guardar en este celular</button></div>
+<label class="sec fileb" for="imp"><span>Abrir una copia</span><input type="file" id="imp"></label>
 <p class="err" id="eBk" hidden></p><button type="button" class="pri full" id="impOk" hidden></button><p class="hint" id="off"></p></div></form></dialog>
 <script src="mascota.js"></script><script src="app.js"></script></body></html>
