@@ -22,18 +22,19 @@
 <h2>Monta tu puesto</h2><p>Agrega la foto, el artículo, el grupo, el precio y cuántas tienes. Después solo tocas la foto para venderla.</p><button class="pri" data-new>Agregar ilustraciones</button></div>
 <div id="vCat" hidden><div class="head" id="invH"><div id="invSum"></div><button class="pri" data-new>Agregar</button></div>
 <div class="tools"><input class="find" id="find" type="search" placeholder="Buscar en todo" aria-label="Buscar en todo" autocomplete="off"><div class="chips" id="chips"></div></div><div id="cat"></div></div>
-<div id="vLog" hidden><div id="bk" class="head"></div><label for="per">Mostrar ventas de</label><select id="per" style="margin-top:5px"></select><div id="log"></div></div>
+<div id="vLog" hidden><div id="bk" class="head"></div><label for="per">Mostrar</label><select id="per" style="margin-top:5px"></select><div id="log"></div></div>
 </main>
 <div id="bar" hidden><div class="wrap"><button class="pri" id="cob"><span id="barN"></span><span class="money" id="barT"></span></button></div></div>
 <nav><div class="wrap">
 <button data-tab="Sell"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 4h18l1 5a3 3 0 0 1-6.600 0 3.400 3.400 0 0 1-6.800 0A3 3 0 0 1 2 9z"/></svg>Vender</button>
 <button data-tab="Inv"><svg viewBox="0 0 24 24"><path d="M3 7h13v14H3zM8 7V3h13v14h-5M3 17l4-4 4 4 2-2 3 3"/></svg>Inventario</button>
-<button data-tab="Log"><svg viewBox="0 0 24 24"><path d="M4 21V11M12 21V3M20 21v-7"/></svg>Ventas</button></div></nav>
+<button data-tab="Log"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3.500-2-3.500 2-3.500-2L5 21zM9 8h6M9 12h6"/></svg>Ventas</button>
+<button data-tab="Sum"><svg viewBox="0 0 24 24"><path d="M4 21V11M12 21V3M20 21v-7"/></svg>Resumen</button></div></nav>
 <div id="toast" role="status" hidden><span></span><button></button></div>
 
 <dialog id="dCart" aria-labelledby="hc"><form id="fCart"><div class="head"><h2 id="hc">Cobrar</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
-<div id="lines"></div><label for="total">Total cobrado<input id="total" inputmode="decimal" autocomplete="off"><small id="sum"></small></label><p class="err" id="eCart" hidden></p>
-<button class="pri full">Confirmar venta</button><button type="button" class="sec full" id="clear">Vaciar</button></form></dialog>
+<div id="lines"></div><label for="total">Total cobrado<input id="total" inputmode="decimal" autocomplete="off"><small id="sum"></small></label>
+<div class="foot"><p class="err" id="eCart" hidden></p><p id="payT">¿Cómo te pagan? Al tocar, la venta queda registrada.</p><div class="two"><button type="button" class="pri" data-pay="ef">Efectivo</button><button type="button" class="pri" data-pay="tr">Transferencia</button></div></div><button type="button" class="sec full" id="clear">Vaciar</button></form></dialog>
 
 <dialog id="dItem" aria-labelledby="hi"><form id="fItem"><div class="head"><h2 id="hi">Agregar</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <div class="drop"><div id="prev"></div><div id="dropT"></div><input type="file" id="file" accept="image/*" aria-label="Foto"></div>

@@ -9,6 +9,7 @@ const fmt=n=>num(n).toLocaleString(undefined,{minimumFractionDigits:n%1?2:0,maxi
 const raw=n=>n%1?num(n).toFixed(2):String(num(n));
 const money=n=>(conf.cur||'$')+fmt(n);
 const pz=n=>n+(n===1?' pieza':' piezas');
+const PAY={ef:{n:'Efectivo',by:'en efectivo'},tr:{n:'Transferencia',by:'por transferencia'}};
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const low=s=>s.trim().toLowerCase(), norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const uniq=a=>[...new Set(a)];
@@ -18,12 +19,19 @@ let idb,items=new Map(),sales=[],conf={},sold={};
 const open=()=>new Promise((ok,no)=>{const r=indexedDB.open('ventas-ilustraciones',1);
   r.onupgradeneeded=()=>{for(const s of['items','sales','photos'])r.result.createObjectStore(s,{keyPath:'id'});r.result.createObjectStore('meta')};
   r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('blocked'))});
-// Ejecuta fn en una transacción y resuelve solo cuando quedó escrita.
-const write=(stores,fn)=>new Promise((ok,no)=>{const t=idb.transaction(stores,'readwrite',{durability:'strict'});t.oncomplete=()=>{bc?.postMessage(1);ok()};t.onerror=t.onabort=()=>no(t.error);fn(n=>t.objectStore(n))});
-const read=(store,m,...a)=>new Promise((ok,no)=>{const r=idb.transaction(store).objectStore(store)[m](...a);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+// El celular puede cerrar la base cuando la app pasa a segundo plano: se reabre y se reintenta una vez.
+// Repetir es seguro porque cada registro se escribe con su propio id. ms evita esperar para siempre.
+const limit=(p,ms)=>ms?Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('tardó demasiado')),ms))]):p;
+async function using(fn,ms){
+  try{idb??=await limit(open(),ms);return await limit(fn(),ms)}
+  catch(e){if(e?.name==='QuotaExceededError')throw e;try{idb?.close()}catch{}idb=null;idb=await limit(open(),ms||8000);return limit(fn(),ms)}
+}
+// Resuelve solo cuando la transacción quedó escrita.
+const write=(stores,fn,ms=5000)=>using(()=>new Promise((ok,no)=>{const t=idb.transaction(stores,'readwrite');t.oncomplete=()=>{try{bc?.postMessage(1)}catch{}ok()};t.onerror=t.onabort=()=>no(t.error||new Error('cancelada'));fn(n=>t.objectStore(n))}),ms);
+const read=(store,m,...x)=>using(()=>new Promise((ok,no)=>{const r=idb.transaction(store).objectStore(store)[m](...x);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}),15000);
 const bc=self.BroadcastChannel?new BroadcastChannel('ventas'):null;if(bc)bc.onmessage=()=>load().then(render);
 async function load(){const[i,s,c]=await Promise.all([read('items','getAll'),read('sales','getAll'),read('meta','get','conf')]);items=new Map(i.map(x=>[x.id,x]));sales=s;conf=c||{}}
-const why=e=>e?.name==='QuotaExceededError'?'El celular no tiene espacio. Libera un poco y vuelve a intentar.':'No se pudo guardar en el celular. Cierra la app, ábrela y vuelve a intentar.';
+const why=e=>e?.name==='QuotaExceededError'?'El celular no tiene espacio. Libera un poco y vuelve a intentar.':'No se pudo guardar en el celular ('+(e?.message||e?.name||'error')+'). Cierra la app, ábrela y vuelve a intentar.';
 const saveItem=async i=>{await write(['items'],s=>s('items').put(i));items.set(i.id,i);render()};
 const saveSale=async s=>{await write(['sales'],t=>t('sales').put(s));const k=sales.findIndex(x=>x.id===s.id);if(k<0)sales.push(s);else sales[k]=s;render()};
 const saveConf=async c=>{await write(['meta'],s=>s('meta').put(c,'conf'));conf=c;render()};
@@ -53,10 +61,10 @@ const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/
 
 function render(){
   sold={};for(const s of sales)if(!s.void)for(const l of s.lines)sold[l.id]=(sold[l.id]||0)+num(l.q);
-  const L=list(),K=kinds(),inv=tab==='Inv';
-  $('ttl').textContent={Sell:'Vender',Inv:'Inventario',Log:'Ventas'}[tab];$('fairBtn').textContent=conf.fair||'Poner nombre a la feria';
+  const L=list(),K=kinds(),inv=tab==='Inv',rep=tab==='Log'||tab==='Sum';
+  $('ttl').textContent={Sell:'Vender',Inv:'Inventario',Log:'Ventas',Sum:'Resumen'}[tab];$('fairBtn').textContent=conf.fair||'Poner nombre a la feria';
   document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('empty').hidden=!(up&&!L.length&&tab!=='Log');$('vCat').hidden=!(up&&L.length&&tab!=='Log');$('vLog').hidden=!(up&&tab==='Log');$('invH').hidden=!inv;
+  $('empty').hidden=!(up&&!L.length&&!rep);$('vCat').hidden=!(up&&L.length&&!rep);$('vLog').hidden=!(up&&rep);$('invH').hidden=!inv;
   if(!up)return;
   if(!K.includes(kind))kind=K[0]||'';
   const f=norm($('find').value.trim());
@@ -68,25 +76,31 @@ function render(){
     (on?`<div class="grid">${a.map(i=>{const v=avail(i);return `<button class="tile" ${inv?'data-edit':'data-add'}="${esc(i.id)}" ${inv?'':`aria-disabled="${!v}"`}><span class="pic">${img(i)}</span><span class="q" hidden></span><span class="n">${esc(i.name)}</span><span class="money">${esc(money(i.price))}</span> <span class="left ${v<3?'low':''}">${v?(v===1?'queda 1':'quedan '+v):'agotada'}</span></button>`}).join('')}</div>`:'')+'</section>'}).join('')||'<p>No hay nada con ese nombre.</p>');
   const n=L.reduce((n,i)=>n+avail(i),0);
   put('invSum',`<div class="big">${n}</div>piezas disponibles, valen ${esc(money(r2(L.reduce((n,i)=>n+avail(i)*i.price,0))))}`);
-  if(tab==='Log')log();paint();fill();
+  if(rep)log();paint();fill();
 }
 function log(){
   const all=[...sales].sort((a,b)=>b.t-a.t),fairs=uniq(all.map(s=>s.fair).filter(Boolean));
   const nb=all.filter(s=>s.t>(conf.backup||0)).length;$('bk').hidden=!nb;
   put('bk',`<span>${nb===1?'1 venta':nb+' ventas'} sin respaldo</span><button class="sec" data-set>Hacer respaldo</button>`);
-  if(per[0]==='f'&&!fairs.includes(per.slice(2)))per='hoy';
-  put('per',[['hoy','Hoy'],...fairs.map(f=>['f:'+f,f]),['todo','Todas las fechas']].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''));$('per').value=per;
-  const today=dayKey(Date.now()),P=all.filter(s=>per==='todo'||(per==='hoy'?dayKey(s.t)===today:s.fair===per.slice(2))),V=P.filter(s=>!s.void);
-  if(!P.length){put('log','<p style="margin-top:20px">Todavía no hay ventas aquí. Cuando confirmes una, verás el dinero y las piezas vendidas.</p>');return}
+  const today=dayKey(Date.now()),dayN=t=>new Date(t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  const dd=new Map(all.map(s=>[dayKey(s.t),dayN(s.t)]));dd.delete(today);
+  const opts=[['hoy','Hoy'],['todo','Todas las fechas'],...fairs.map(f=>['f:'+f,f]),...[...dd].map(([k,n])=>['d:'+k,n])];
+  if(!opts.some(o=>o[0]===per))per='hoy';
+  put('per',opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''));$('per').value=per;
+  const P=all.filter(s=>per==='todo'||(per==='hoy'?dayKey(s.t)===today:per[0]==='d'?dayKey(s.t)===per.slice(2):s.fair===per.slice(2))),V=P.filter(s=>!s.void);
+  if(!P.length){put('log','<p style="margin-top:20px">Todavía no hay ventas aquí. Cuando registres una, verás el dinero y las piezas vendidas.</p>');return}
+  const nv=n=>n+(n===1?' venta':' ventas');
+  if(tab==='Log'){
+    put('log',`<div style="margin-top:16px">${P.slice(0,200).map(s=>`<div class="sale ${s.void?'void':''}"><span class="d">${s.lines.map(l=>l.q+' × '+esc(l.n)).join(', ')}</span><span class="money d">${esc(money(s.total))}</span><span class="left">${esc(new Date(s.t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${s.void?' · anulada':''}</span><span class="acts">${s.void?'':`<button data-sp="${esc(s.id)}" aria-label="Forma de pago: ${PAY[s.pay]?.n||'sin indicar'}. Cambiar">${PAY[s.pay]?.n||'Indicar pago'}</button>`}<button data-void="${esc(s.id)}">${s.void?'Restaurar':'Anular'}</button></span></div>`).join('')}</div>${P.length>200?'<p class="hint">Se muestran las últimas 200. El resumen las incluye todas.</p>':''}`);return}
   const rd=V.every(s=>s.total%1===0)?Math.round:r2;
-  const bk={},bg={},bi={};let T=0,N=0;const sum=(o,k,m,q)=>{const a=o[k]??={m:0,q:0};a.m+=m;a.q+=q};
-  for(const s of V){const tot=s.lines.reduce((n,l)=>n+l.p*l.q,0),pcs=s.lines.reduce((n,l)=>n+l.q,0);T+=s.total;N+=pcs;
+  const bp={ef:{m:0,q:0},tr:{m:0,q:0},no:{m:0,q:0}},bd={},bk={},bg={},bi={};let T=0,N=0;const sum=(o,k,m,q)=>{const a=o[k]??={m:0,q:0};a.m+=m;a.q+=q};
+  for(const s of V){const tot=s.lines.reduce((n,l)=>n+l.p*l.q,0),pcs=s.lines.reduce((n,l)=>n+l.q,0);T+=s.total;N+=pcs;sum(bp,PAY[s.pay]?s.pay:'no',s.total,1);sum(bd,dayN(s.t),s.total,pcs);
     // un descuento se reparte en proporción al precio
     for(const l of s.lines){const m=tot?l.p*l.q*s.total/tot:l.q*s.total/pcs,i=items.get(l.id)||{kind:l.k,group:l.g};sum(bk,i.kind,m,l.q);sum(bg,i.kind+', '+i.group,m,l.q);sum(bi,l.id,m,l.q);bi[l.id].n=items.get(l.id)?.name||l.n}}
-  const bars=(t,o)=>{const a=Object.entries(o).sort((a,b)=>b[1].m-a[1].m),mx=Math.max(1e-9,...a.map(g=>g[1].m));return `<h2>${t}</h2><div class="bars">${a.map(([g,v])=>`<div style="display:block"><div><b>${esc(g)}</b><span>${pz(v.q)} · ${esc(money(rd(v.m)))}</span></div><i style="width:${v.m/mx*100}%"></i></div>`).join('')}</div>`};
-  put('log',`<div class="stats"><div class="big">${esc(money(r2(T)))}</div>${pz(N)} en ${V.length} ${V.length===1?'venta':'ventas'}</div>`+
-  (V.length?bars('Dinero por artículo',bk)+bars('Dinero por grupo',bg)+`<h2>Más vendidas</h2><div style="margin-bottom:26px">${Object.entries(bi).sort((a,b)=>b[1].q-a[1].q||b[1].m-a[1].m).slice(0,10).map(([id,v])=>`<div class="row"><span class="th">${img(items.get(id))}</span><b>${esc(v.n)}</b><span class="r"><span class="cnt">${v.q}</span>${esc(money(rd(v.m)))}</span></div>`).join('')}</div>`:'')+
-  `<h2>Cada venta</h2>${P.slice(0,200).map(s=>`<div class="sale ${s.void?'void':''}"><span class="d">${s.lines.map(l=>l.q+' × '+esc(l.n)).join(', ')}</span><span class="money d">${esc(money(s.total))}</span><span class="left">${esc(new Date(s.t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${s.void?' · anulada':''}</span><button data-void="${esc(s.id)}">${s.void?'Restaurar':'Anular'}</button></div>`).join('')}${P.length>200?'<p class="hint">Se muestran las últimas 200. Los totales las incluyen todas.</p>':''}`);
+  const bars=(t,o,keep)=>{const a=Object.entries(o);if(!keep)a.sort((a,b)=>b[1].m-a[1].m);const mx=Math.max(1e-9,...a.map(g=>g[1].m));return `<h2>${t}</h2><div class="bars">${a.map(([g,v])=>`<div style="display:block"><div><b>${esc(g)}</b><span>${pz(v.q)} · ${esc(money(rd(v.m)))}</span></div><i style="width:${v.m/mx*100}%"></i></div>`).join('')}</div>`};
+  put('log',`<div class="stats"><div class="big">${esc(money(r2(T)))}</div>${pz(N)} en ${nv(V.length)}<div class="pays">${[['ef','Efectivo'],['tr','Transferencia'],['no','Sin indicar']].filter(([k])=>k!=='no'||bp.no.q).map(([k,n])=>`<div>${n}<span class="money">${esc(money(r2(bp[k].m)))}</span>${nv(bp[k].q)}</div>`).join('')}</div></div>`+
+  (bp.no.q?'<p class="hint" style="margin:-12px 0 24px">Las ventas sin indicar son anteriores a este cambio. Puedes completarlas en Ventas.</p>':'')+
+  (V.length?(Object.keys(bd).length>1?bars('Dinero por día',bd,1):'')+bars('Dinero por artículo',bk)+bars('Dinero por grupo',bg)+`<h2>Más vendidas</h2><div>${Object.entries(bi).sort((a,b)=>b[1].q-a[1].q||b[1].m-a[1].m).slice(0,10).map(([id,v])=>`<div class="row"><span class="th">${img(items.get(id))}</span><b>${esc(v.n)}</b><span class="r"><span class="cnt">${v.q}</span>${esc(money(rd(v.m)))}</span></div>`).join('')}</div>`:''));
 }
 const cartL=()=>Object.entries(cart).map(([id,q])=>({i:items.get(id),q}));
 function paint(){
@@ -160,16 +174,23 @@ $('fRen').onsubmit=async e=>{e.preventDefault();const v=$('rName').value.trim(),
 /* ---------- Vender ---------- */
 $('cob').onclick=()=>{fail('eCart');$('total')._s=null;paint();$('dCart').showModal()};
 $('clear').onclick=()=>{cart={};paint()};
-$('fCart').onsubmit=async e=>{
-  e.preventDefault();if(busy)return;const L=cartL(),total=parse($('total').value);if(!L.length)return;if(!Number.isFinite(total))return fail('eCart','Escribe el total cobrado.');
-  const s={id:uid(),t:Date.now(),total:r2(total),fair:conf.fair||'',void:false,lines:L.map(({i,q})=>({id:i.id,n:i.name,k:i.kind,g:i.group,p:i.price,q}))};
-  busy=true;try{await saveSale(s);cart={};paint();if($('dCart').open)$('dCart').close();toast(`Venta de ${money(s.total)} registrada`,'Deshacer',()=>tryT(saveSale({...s,void:true})))}catch(x){fail('eCart',why(x))}busy=false;
-};
+let selling=false;
+$('fCart').onsubmit=e=>e.preventDefault();
+async function sell(pay){
+  if(selling)return;const L=cartL(),total=parse($('total').value);if(!L.length)return;
+  if(!Number.isFinite(total)){fail('eCart','Escribe el total cobrado.');$('total').focus();return}
+  const s={id:uid(),t:Date.now(),total:r2(total),pay,fair:conf.fair||'',void:false,lines:L.map(({i,q})=>({id:i.id,n:i.name,k:i.kind,g:i.group,p:i.price,q}))};
+  selling=true;fail('eCart');$('payT').textContent='Guardando…';
+  try{await saveSale(s);cart={};paint();if($('dCart').open)$('dCart').close();toast(`${money(s.total)} ${PAY[pay].by}`,'Deshacer',()=>tryT(saveSale({...s,void:true})))}
+  catch(x){fail('eCart',why(x))}
+  finally{selling=false;$('payT').textContent=payT}
+}
+const payT=$('payT').textContent;
 
 /* ---------- Ajustes y respaldo ---------- */
 let copy,incoming;
 function openSet(){fail('eSet');fail('eBk');copy=incoming=null;$('imp').value='';$('impOk').hidden=true;$('mk').textContent='Preparar copia';$('sFair').value=conf.fair||'';$('sCur').value=conf.cur||'$';
-  $('off').textContent=(conf.backup?'Última copia: '+new Date(conf.backup).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'Aún no has guardado ninguna copia. ')+(offline?'La app está lista para abrir sin internet.':'La app todavía no está lista para abrir sin internet.');$('dSet').showModal();$('dSet').scrollTop=0}
+  $('off').textContent=(conf.backup?'Última copia: '+new Date(conf.backup).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'Aún no has guardado ninguna copia. ')+(offline?'La app está lista para abrir sin internet.':'La app todavía no está lista para abrir sin internet.')+' Versión 2.';$('dSet').showModal();$('dSet').scrollTop=0}
 $('fSet').onsubmit=e=>{e.preventDefault();saveConf({...conf,fair:$('sFair').value.trim(),cur:$('sCur').value.trim()||'$'}).then(()=>$('dSet').close(),x=>fail('eSet',why(x)))};
 const b64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});
 // Dos toques: compartir un archivo exige que el toque sea reciente, y armar la copia puede tardar.
@@ -194,19 +215,21 @@ $('imp').onchange=async e=>{
     for(const[id,u]of Object.entries(d.photos||{})){const m=/^data:(image\/(?:jpeg|png|webp|gif));base64,(.*)$/s.exec(u);if(m)photos.push({id,type:m[1],buf:Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0)).buffer})}
     incoming={photos,conf:{fair:S(d.conf?.fair),cur:S(d.conf?.cur)||'$',backup:num(d.t)},
       items:d.items.map(i=>({id:S(i.id),name:S(i.name),kind:S(i.kind)||'Ilustraciones',group:S(i.group)||'Sin grupo',price:num(i.price),stock:num(i.stock),photo:S(i.photo),gone:!!i.gone,t:num(i.t)})),
-      sales:d.sales.map(s=>({id:S(s.id),t:num(s.t),total:num(s.total),fair:S(s.fair),void:!!s.void,lines:(Array.isArray(s.lines)?s.lines:[]).map(l=>({id:S(l.id),n:S(l.n),k:S(l.k),g:S(l.g),p:num(l.p),q:num(l.q)}))}))};
+      sales:d.sales.map(s=>({id:S(s.id),t:num(s.t),total:num(s.total),fair:S(s.fair),pay:PAY[s.pay]?s.pay:'',void:!!s.void,lines:(Array.isArray(s.lines)?s.lines:[]).map(l=>({id:S(l.id),n:S(l.n),k:S(l.k),g:S(l.g),p:num(l.p),q:num(l.q)}))}))};
     const n=incoming.items.filter(i=>!i.gone).length;$('impOk').textContent=`Reemplazar todo lo de este celular por la copia (${n} ${n===1?'ilustración':'ilustraciones'}, ${incoming.sales.length} ${incoming.sales.length===1?'venta':'ventas'})`;$('impOk').hidden=false;$('impOk').scrollIntoView({block:'nearest'});
   }catch{fail('eBk','Ese archivo no es una copia de esta app.')}
 };
 $('impOk').onclick=async()=>{const d=incoming;if(!d)return;
-  try{await write(['items','sales','photos','meta'],s=>{for(const n of['items','sales','photos']){s(n).clear();d[n].forEach(x=>s(n).put(x))}s('meta').put(d.conf,'conf')});
+  try{await write(['items','sales','photos','meta'],s=>{for(const n of['items','sales','photos']){s(n).clear();d[n].forEach(x=>s(n).put(x))}s('meta').put(d.conf,'conf')},0);
     urls.forEach(p=>p.then(u=>u&&URL.revokeObjectURL(u)));urls.clear();cart={};for(const c of['cat','log','lines'])put(c,'');await load();render();$('dSet').close();toast('Copia recuperada')}catch(x){fail('eBk',why(x))}};
 
 /* ---------- Toques ---------- */
 $('find').oninput=render;$('per').onchange=e=>{per=e.target.value;render()};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tab){tab=d.tab;$('find').value='';render();scrollTo(0,0)}
+  if(d.pay)sell(d.pay);
+  else if(d.sp){const s=sales.find(x=>x.id===d.sp);if(s){const pay=s.pay==='ef'?'tr':'ef';tryT(saveSale({...s,pay}).then(()=>toast('Venta anotada '+PAY[pay].by)))}}
+  else if(d.tab){tab=d.tab;$('find').value='';render();scrollTo(0,0)}
   else if('new'in d)openItem();else if('set'in d)openSet();else if(d.edit)openItem(d.edit);else if(d.add)bump(d.add,1);else if(d.q)bump(d.i,+d.q);
   else if('k'in d){kind=d.k;ls.set('kind',kind);$('find').value='';render()}
   else if(d.ren)openRen(d.ren);
@@ -231,7 +254,15 @@ function hint(){
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;hint()});addEventListener('appinstalled',()=>{$('inst').hidden=true});
 $('instB').onclick=()=>{ask?.prompt();ask=null;hint()};
-if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>{offline=true;hint()})}
+if('serviceWorker'in navigator){
+  const had=!!navigator.serviceWorker.controller,sw=navigator.serviceWorker;
+  sw.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
+  sw.ready.then(()=>{offline=true;hint()});
+  // Versión nueva descargada: se aplica sola si no hay nada abierto. El carrito y los datos se conservan.
+  let once;sw.addEventListener('controllerchange',()=>{if(!had||once)return;once=1;if(busy||selling||document.querySelector('dialog[open]'))toast('Hay una versión nueva','Actualizar',()=>location.reload());else location.reload()});
+}
+const boom=e=>toast('Error: '+(e?.message||e?.reason?.message||'desconocido')+'. Haz una captura para poder revisarlo.');
+addEventListener('error',boom);addEventListener('unhandledrejection',boom);
 hint();
-open().then(async d=>{idb=d;await load();up=true;$('note').hidden=true;render()}).catch(()=>{$('note').textContent='No se pudo abrir el almacenamiento del celular. Si estás en modo incógnito, abre la app en una ventana normal.'});
+load().then(()=>{up=true;$('note').hidden=true;render()}).catch(()=>{$('note').textContent='No se pudo abrir el almacenamiento del celular. Si estás en modo incógnito, abre la app en una ventana normal.'});
 }
