@@ -65,6 +65,7 @@ function render(){
   $('ttl').textContent={Sell:'Vender',Inv:'Inventario',Log:'Ventas',Sum:'Resumen'}[tab];$('fairBtn').textContent=conf.fair||'Poner nombre a la feria';
   document.querySelectorAll('[data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('empty').hidden=!(up&&!L.length&&!rep);$('vCat').hidden=!(up&&L.length&&!rep);$('vLog').hidden=!(up&&rep);$('invH').hidden=!inv;
+  $('hey').textContent=`¡Hola! Soy ${petN()}`;$('petB').setAttribute('aria-label',`Pedir ayuda a ${petN()}`);
   if(!up)return;
   if(!K.includes(kind))kind=K[0]||'';
   const f=norm($('find').value.trim());
@@ -76,7 +77,7 @@ function render(){
     (on?`<div class="grid">${a.map(i=>{const v=avail(i);return `<button class="tile" ${inv?'data-edit':'data-add'}="${esc(i.id)}" ${inv?'':`aria-disabled="${!v}"`}><span class="pic">${img(i)}</span><span class="q" hidden></span><span class="n">${esc(i.name)}</span><span class="money">${esc(money(i.price))}</span> <span class="left ${v<3?'low':''}">${v?(v===1?'queda 1':'quedan '+v):'agotada'}</span></button>`}).join('')}</div>`:'')+'</section>'}).join('')||'<p>No hay nada con ese nombre.</p>');
   const n=L.reduce((n,i)=>n+avail(i),0);
   put('invSum',`<div class="big">${n}</div>piezas disponibles, valen ${esc(money(r2(L.reduce((n,i)=>n+avail(i)*i.price,0))))}`);
-  if(rep)log();paint();fill();
+  tip();if(rep)log();paint();fill();
 }
 function log(){
   const all=[...sales].sort((a,b)=>b.t-a.t),fairs=uniq(all.map(s=>s.fair).filter(Boolean));
@@ -88,7 +89,7 @@ function log(){
   if(!opts.some(o=>o[0]===per))per='hoy';
   put('per',opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''));$('per').value=per;
   const P=all.filter(s=>per==='todo'||(per==='hoy'?dayKey(s.t)===today:per[0]==='d'?dayKey(s.t)===per.slice(2):s.fair===per.slice(2))),V=P.filter(s=>!s.void);
-  if(!P.length){put('log','<p style="margin-top:20px">Todavía no hay ventas aquí. Cuando registres una, verás el dinero y las piezas vendidas.</p>');return}
+  if(!P.length){put('log',`<div class="nada">${pet('dormida')}<p>Todavía no hay ventas aquí. Cuando registres una, verás el dinero y las piezas vendidas.</p></div>`);return}
   const nv=n=>n+(n===1?' venta':' ventas');
   if(tab==='Log'){
     put('log',`<div style="margin-top:16px">${P.slice(0,200).map(s=>`<div class="sale ${s.void?'void':''}"><span class="d">${s.lines.map(l=>l.q+' × '+esc(l.n)).join(', ')}</span><span class="money d">${esc(money(s.total))}</span><span class="left">${esc(new Date(s.t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}${s.void?' · anulada':''}</span><span class="acts">${s.void?'':`<button data-sp="${esc(s.id)}" aria-label="Forma de pago: ${PAY[s.pay]?.n||'sin indicar'}. Cambiar">${PAY[s.pay]?.n||'Indicar pago'}</button>`}<button data-void="${esc(s.id)}">${s.void?'Restaurar':'Anular'}</button></span></div>`).join('')}</div>${P.length>200?'<p class="hint">Se muestran las últimas 200. El resumen las incluye todas.</p>':''}`);return}
@@ -116,7 +117,7 @@ function paint(){
   if(!n&&$('dCart').open)$('dCart').close();fill();
 }
 function bump(id,d){const i=items.get(id);if(!i)return;const q=(cart[id]||0)+d;if(q>avail(i))return toast(avail(i)?`Solo ${avail(i)===1?'queda 1':'quedan '+avail(i)} de ${i.name}`:`${i.name} está agotada`);cart[id]=Math.max(0,q);paint()}
-let tt;function toast(m,lab,fn){clearTimeout(tt);const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!lab;b.textContent=lab||'';b.onclick=()=>{t.hidden=true;fn?.()};
+let tt;function toast(m,lab,fn,pose){clearTimeout(tt);const t=$('toast'),b=t.lastElementChild;t.querySelector('span').textContent=m;$('toastP').hidden=!pose;$('toastP').innerHTML=pose?pet(pose,1):'';b.hidden=!lab;b.textContent=lab||'';b.onclick=()=>{t.hidden=true;fn?.()};
   const o=[...document.querySelectorAll('dialog[open]')].pop();(o||document.body).append(t);t.hidden=false;tt=setTimeout(()=>t.hidden=true,lab?7000:3500)}
 const fail=(id,m)=>{$(id).textContent=m||'';$(id).hidden=!m};
 const tryT=p=>p.catch(e=>toast(why(e)));
@@ -181,17 +182,52 @@ async function sell(pay){
   if(!Number.isFinite(total)){fail('eCart','Escribe el total cobrado.');$('total').focus();return}
   const s={id:uid(),t:Date.now(),total:r2(total),pay,fair:conf.fair||'',void:false,lines:L.map(({i,q})=>({id:i.id,n:i.name,k:i.kind,g:i.group,p:i.price,q}))};
   selling=true;fail('eCart');$('payT').textContent='Guardando…';
-  try{await saveSale(s);cart={};paint();if($('dCart').open)$('dCart').close();toast(`${money(s.total)} ${PAY[pay].by}`,'Deshacer',()=>tryT(saveSale({...s,void:true})))}
+  try{await saveSale(s);cart={};paint();if($('dCart').open)$('dCart').close();seen('Sell');render();toast(`${money(s.total)} ${PAY[pay].by}`,'Deshacer',()=>tryT(saveSale({...s,void:true})),'feliz')}
   catch(x){fail('eCart',why(x))}
   finally{selling=false;$('payT').textContent=payT}
 }
 const payT=$('payT').textContent;
 
+/* ---------- Mascota: ayudas, guía y consejos ---------- */
+const petN=()=>conf.pet||'Pudi';
+document.querySelectorAll('[data-pet]').forEach(e=>e.innerHTML=pet(e.dataset.pet,'head'in e.dataset));
+// Una ayuda por pantalla, dentro de la página. Se va con "Entendido" y no vuelve.
+const TIPS={Sell:'Toca una foto por cada pieza que te compren. Abajo aparece el botón para cobrar.',Inv:'Toca una pieza para cambiar su precio o corregir cuántas quedan.',
+  Log:'Si te equivocas, anula la venta y las piezas vuelven al inventario. Si tocas la forma de pago, la cambias.',Sum:'Aquí ves cuánto entró en efectivo y cuánto por transferencia. Elige un día o una feria.'};
+const seen=k=>{const a=ls.get('tips',[]);if(!a.includes(k))ls.set('tips',[...a,k])};
+function tip(){$('tip').hidden=conf.tips===false||!list().length||ls.get('tips',[]).includes(tab);$('tipT').textContent=TIPS[tab]}
+$('tipOk').onclick=()=>{seen(tab);tip()};
+const GUIDE=[
+  ['Agregar piezas',['En Inventario, toca Agregar.','Elige una foto o varias a la vez.','Escribe el artículo, el grupo, el precio y cuántas tienes.','Toca Guardar.']],
+  ['Vender',['En Vender, elige el artículo y abre el grupo, o usa el buscador.','Toca una foto por cada pieza.','Toca Cobrar. Si haces descuento, cambia el total.','Toca Efectivo o Transferencia y la venta queda registrada.']],
+  ['Corregir una venta',['Abre Ventas y busca la venta.','Toca Anular para devolver las piezas al inventario.','Toca la forma de pago para cambiarla.']],
+  ['Ordenar artículos y grupos',['En Inventario, toca Renombrar junto a un grupo.','Para el artículo, desliza la fila de artículos hasta Renombrar.','Si escribes un nombre que ya existe, se juntan.']],
+  ['Cuadrar la caja',['Abre Resumen y elige el día o la feria.','Compara Efectivo con el dinero de tu caja, sin contar el cambio que llevaste.','Compara Transferencia con tu cuenta.']],
+  ['Prepararme para una feria',['Actualiza en Inventario cuántas piezas llevas.','Pon el nombre de la feria en Ajustes.','Guarda una copia de tus datos.','Carga el celular y lleva cambio.']],
+  ['Guardar una copia',['Abre Ajustes con el botón de arriba a la derecha.','Toca Preparar copia y después Guardar copia.','Envíatela o guárdala fuera del celular.']]];
+let gOpen=-1;
+function advice(){
+  const L=list(),ok=sales.filter(s=>!s.void),out=[],few=L.filter(i=>avail(i)===1||avail(i)===2),none=L.filter(i=>!avail(i)),names=a=>a.slice(0,3).map(i=>i.name).join(', ')+(a.length>3?` y ${a.length-3} más`:'');
+  if(!L.length)return['hola',['Empecemos por cargar tus piezas. Abajo te explico cómo.']];
+  const nb=sales.filter(s=>s.t>(conf.backup||0)).length;
+  if(nb>=5)out.push(`Tienes ${nb} ventas sin copia. Guarda una cuando termines la feria.`);
+  if(none.length)out.push('Se agotaron: '+names(none)+'.');
+  if(few.length)out.push('Te quedan pocas: '+names(few)+'.');
+  const pose=out.length?'atenta':'guia',q={};for(const s of ok)for(const l of s.lines)q[l.id]=(q[l.id]||0)+l.q;
+  const best=Object.entries(q).filter(([id])=>items.get(id)&&!items.get(id).gone).sort((a,b)=>b[1]-a[1])[0];
+  if(best)out.push(`Lo que más se vende es ${items.get(best[0]).name}, con ${pz(best[1])}. ${avail(items.get(best[0]))?'Que quede bien a la vista.':'Conviene traer más a la próxima feria.'}`);
+  if(!conf.fair)out.push('Ponle nombre a la feria en Ajustes y podrás comparar cuánto vendiste en cada una.');
+  if(!out.length)out.push('Todo está en orden. ¡Que tengas buena venta!');
+  return[pose,out.slice(0,3)];
+}
+function guide(){const[p,t]=advice();$('hg').textContent=petN()+' te ayuda';$('gPet').innerHTML=pet(p);$('gSay').innerHTML=t.map(x=>`<p>${esc(x)}</p>`).join('');
+  $('gList').innerHTML=GUIDE.map(([n,a],i)=>`<div class="acc"><button type="button" class="fold" data-topic="${i}" aria-expanded="${i===gOpen}">${arrow}<b>${n}</b></button>${i===gOpen?`<ol>${a.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}</div>`).join('')}
+
 /* ---------- Ajustes y respaldo ---------- */
 let copy,incoming;
-function openSet(){fail('eSet');fail('eBk');copy=incoming=null;$('imp').value='';$('impOk').hidden=true;$('mk').textContent='Preparar copia';$('sFair').value=conf.fair||'';$('sCur').value=conf.cur||'$';
-  $('off').textContent=(conf.backup?'Última copia: '+new Date(conf.backup).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'Aún no has guardado ninguna copia. ')+(offline?'La app está lista para abrir sin internet.':'La app todavía no está lista para abrir sin internet.')+' Versión 2.';$('dSet').showModal();$('dSet').scrollTop=0}
-$('fSet').onsubmit=e=>{e.preventDefault();saveConf({...conf,fair:$('sFair').value.trim(),cur:$('sCur').value.trim()||'$'}).then(()=>$('dSet').close(),x=>fail('eSet',why(x)))};
+function openSet(){fail('eSet');fail('eBk');copy=incoming=null;$('imp').value='';$('impOk').hidden=true;$('mk').textContent='Preparar copia';$('sFair').value=conf.fair||'';$('sCur').value=conf.cur||'$';$('sPet').value=petN();$('sTips').checked=conf.tips!==false;
+  $('off').textContent=(conf.backup?'Última copia: '+new Date(conf.backup).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+'. ':'Aún no has guardado ninguna copia. ')+(offline?'La app está lista para abrir sin internet.':'La app todavía no está lista para abrir sin internet.')+' Versión 3.';$('dSet').showModal();$('dSet').scrollTop=0}
+$('fSet').onsubmit=e=>{e.preventDefault();saveConf({...conf,fair:$('sFair').value.trim(),cur:$('sCur').value.trim()||'$',pet:$('sPet').value.trim(),tips:$('sTips').checked}).then(()=>$('dSet').close(),x=>fail('eSet',why(x)))};
 const b64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});
 // Dos toques: compartir un archivo exige que el toque sea reciente, y armar la copia puede tardar.
 $('mk').onclick=async()=>{
@@ -213,7 +249,7 @@ $('imp').onchange=async e=>{
   try{const d=JSON.parse(await f.text());if(d.app!=='ventas-ilustraciones'||!Array.isArray(d.items)||!Array.isArray(d.sales))throw 0;
     const S=v=>String(v??''),photos=[];
     for(const[id,u]of Object.entries(d.photos||{})){const m=/^data:(image\/(?:jpeg|png|webp|gif));base64,(.*)$/s.exec(u);if(m)photos.push({id,type:m[1],buf:Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0)).buffer})}
-    incoming={photos,conf:{fair:S(d.conf?.fair),cur:S(d.conf?.cur)||'$',backup:num(d.t)},
+    incoming={photos,conf:{fair:S(d.conf?.fair),cur:S(d.conf?.cur)||'$',backup:num(d.t),pet:S(d.conf?.pet).slice(0,20),tips:d.conf?.tips!==false},
       items:d.items.map(i=>({id:S(i.id),name:S(i.name),kind:S(i.kind)||'Ilustraciones',group:S(i.group)||'Sin grupo',price:num(i.price),stock:num(i.stock),photo:S(i.photo),gone:!!i.gone,t:num(i.t)})),
       sales:d.sales.map(s=>({id:S(s.id),t:num(s.t),total:num(s.total),fair:S(s.fair),pay:PAY[s.pay]?s.pay:'',void:!!s.void,lines:(Array.isArray(s.lines)?s.lines:[]).map(l=>({id:S(l.id),n:S(l.n),k:S(l.k),g:S(l.g),p:num(l.p),q:num(l.q)}))}))};
     const n=incoming.items.filter(i=>!i.gone).length;$('impOk').textContent=`Reemplazar todo lo de este celular por la copia (${n} ${n===1?'ilustración':'ilustraciones'}, ${incoming.sales.length} ${incoming.sales.length===1?'venta':'ventas'})`;$('impOk').hidden=false;$('impOk').scrollIntoView({block:'nearest'});
@@ -230,7 +266,8 @@ document.addEventListener('click',e=>{
   if(d.pay)sell(d.pay);
   else if(d.sp){const s=sales.find(x=>x.id===d.sp);if(s){const pay=s.pay==='ef'?'tr':'ef';tryT(saveSale({...s,pay}).then(()=>toast('Venta anotada '+PAY[pay].by)))}}
   else if(d.tab){tab=d.tab;$('find').value='';render();scrollTo(0,0)}
-  else if('new'in d)openItem();else if('set'in d)openSet();else if(d.edit)openItem(d.edit);else if(d.add)bump(d.add,1);else if(d.q)bump(d.i,+d.q);
+  else if('new'in d)openItem();else if('set'in d)openSet();else if('guide'in d){gOpen=-1;guide();$('dGuide').showModal();$('dGuide').scrollTop=0}
+  else if(d.topic){gOpen=gOpen===+d.topic?-1:+d.topic;guide();document.querySelector(`[data-topic="${d.topic}"]`).focus({preventScroll:true})}else if(d.edit)openItem(d.edit);else if(d.add)bump(d.add,1);else if(d.q)bump(d.i,+d.q);
   else if('k'in d){kind=d.k;ls.set('kind',kind);$('find').value='';render()}
   else if(d.ren)openRen(d.ren);
   else if(d.fold){if($('find').value.trim())return;openG.has(d.fold)?openG.delete(d.fold):openG.add(d.fold);ls.set('open',[...openG]);render();[...document.querySelectorAll('.fold')].find(x=>x.dataset.fold===d.fold)?.focus({preventScroll:true})}

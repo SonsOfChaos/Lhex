@@ -8,18 +8,19 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css"></head><body>
 <header><div class="wrap"><div class="t"><h1 id="ttl">Vender</h1><button id="fairBtn" data-set>Poner nombre a la feria</button></div>
+<button class="petB" data-guide id="petB"><span data-pet="hola" data-head></span></button>
 <button class="gear" data-set aria-label="Ajustes y respaldo"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></header>
 <div class="awn" aria-hidden="true"></div>
 <main class="wrap">
 <div id="inst" hidden><p id="instT"></p><button class="pri" id="instB" hidden>Instalar</button></div>
+<div id="tip" class="say" hidden><span data-pet="guia"></span><div class="bub"><p id="tipT"></p><button class="lnk" id="tipOk">Entendido</button></div></div>
 <div id="note" role="status">Abriendo…</div>
 <div id="empty" class="empty" hidden>
-<svg viewBox="0 0 400 270" role="img" aria-label="Puesto de feria con ilustraciones colgadas"><path d="M20 262h360" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M52 60v200M348 60v200" stroke="var(--ink)" stroke-width="8"/><path d="M60 98q140 26 280 0" fill="none" stroke="var(--soft)" stroke-width="2"/>
-<g stroke="var(--ink)" stroke-width="3"><path d="M78 106l62 5-5 74-62-5z" fill="#8fd3f4"/><path d="M169 112h62v74h-62z" fill="#ffd9e2"/><path d="M260 111l62-6 6 74-62 6z" fill="#ffe59a"/></g>
-<path d="M90 172q4-34 18-34 2-12 7-1 13 5 10 38z" fill="#e2603a"/><path d="M181 176l19-42 19 42z" fill="#7a4fc0"/><circle cx="212" cy="128" r="8" fill="#ff9d2e"/><circle cx="294" cy="146" r="20" fill="#2f8f6b"/><path d="M294 146l18-10v20z" fill="#ffe59a"/>
-<path d="M40 206h320v54H40z" fill="#7a4fc0"/><path d="M40 206h320v13H40z" fill="#5a3594"/>
+<svg viewBox="0 0 400 270" role="img" aria-label="Un pudú con gorro atiende un puesto de feria"><path d="M20 262h360" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M52 60v200M348 60v200" stroke="var(--ink)" stroke-width="8"/><path d="M60 98q140 26 280 0" fill="none" stroke="var(--soft)" stroke-width="2"/>
+<g stroke="var(--ink)" stroke-width="3"><path d="M66 106l44 4-4 56-44-4z" fill="#8fd3f4"/><path d="M290 110l44-4 4 56-44 4z" fill="#ffd9e2"/></g>
+<path d="M72 154q4-26 14-26 12 4 11 29z" fill="#e2603a"/><path d="M301 157l12-32 17 29z" fill="#7a4fc0"/><svg x="125" y="86" width="150" height="150" data-pet="hola"></svg><path d="M40 206h320v54H40z" fill="#7a4fc0"/><path d="M40 206h320v13H40z" fill="#5a3594"/>
 <g stroke="var(--ink)" stroke-width="3"><path d="M58 18h47L95 66a26 26 0 0 1-65 0z" fill="#ffc628"/><path d="M105 18h48l-3 48a27 27 0 0 1-55 0z" fill="#fff"/><path d="M153 18h47v48a25 25 0 0 1-50 0z" fill="#ffc628"/><path d="M200 18h47l3 48a25 25 0 0 1-50 0z" fill="#fff"/><path d="M247 18h48l10 48a27 27 0 0 1-55 0z" fill="#ffc628"/><path d="M295 18h47l28 48a32 32 0 0 1-65 0z" fill="#fff"/></g></svg>
-<h2>Monta tu puesto</h2><p>Agrega la foto, el artículo, el grupo, el precio y cuántas tienes. Después solo tocas la foto para venderla.</p><button class="pri" data-new>Agregar ilustraciones</button></div>
+<h2 id="hey"></h2><p>Te ayudo a montar tu puesto. Agrega la foto, el artículo, el grupo, el precio y cuántas tienes. Después solo tocas la foto para venderla.</p><button class="pri" data-new>Agregar ilustraciones</button></div>
 <div id="vCat" hidden><div class="head" id="invH"><div id="invSum"></div><button class="pri" data-new>Agregar</button></div>
 <div class="tools"><input class="find" id="find" type="search" placeholder="Buscar en todo" aria-label="Buscar en todo" autocomplete="off"><div class="chips" id="chips"></div></div><div id="cat"></div></div>
 <div id="vLog" hidden><div id="bk" class="head"></div><label for="per">Mostrar</label><select id="per" style="margin-top:5px"></select><div id="log"></div></div>
@@ -30,7 +31,7 @@
 <button data-tab="Inv"><svg viewBox="0 0 24 24"><path d="M3 7h13v14H3zM8 7V3h13v14h-5M3 17l4-4 4 4 2-2 3 3"/></svg>Inventario</button>
 <button data-tab="Log"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3.500-2-3.500 2-3.500-2L5 21zM9 8h6M9 12h6"/></svg>Ventas</button>
 <button data-tab="Sum"><svg viewBox="0 0 24 24"><path d="M4 21V11M12 21V3M20 21v-7"/></svg>Resumen</button></div></nav>
-<div id="toast" role="status" hidden><span></span><button></button></div>
+<div id="toast" role="status" hidden><i id="toastP" hidden></i><span></span><button></button></div>
 
 <dialog id="dCart" aria-labelledby="hc"><form id="fCart"><div class="head"><h2 id="hc">Cobrar</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <div id="lines"></div><label for="total">Total cobrado<input id="total" inputmode="decimal" autocomplete="off"><small id="sum"></small></label>
@@ -48,10 +49,14 @@
 <dialog id="dRen" aria-labelledby="hr"><form id="fRen"><div class="head"><h2 id="hr">Cambiar nombre</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <label for="rName">Nombre nuevo<input id="rName" maxlength="40" autocomplete="off"><small>Si escribes un nombre que ya existe, se juntan.</small></label><p class="err" id="eRen" hidden></p><button class="pri full">Guardar</button></form></dialog>
 
+<dialog id="dGuide" aria-labelledby="hg"><div class="pad"><div class="head"><h2 id="hg"></h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+<div class="say"><span id="gPet"></span><div class="bub" id="gSay"></div></div><h3>¿Qué quieres hacer?</h3><div id="gList"></div></div></dialog>
+
 <dialog id="dSet" aria-labelledby="hs"><form id="fSet"><div class="head"><h2 id="hs">Ajustes</h2><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
 <label for="sFair">Feria actual<input id="sFair" maxlength="60" autocomplete="off"><small>Las ventas nuevas quedan anotadas en esta feria. Puedes dejarlo vacío.</small></label>
-<label for="sCur">Símbolo de moneda<input id="sCur" maxlength="4" autocomplete="off"></label><p class="err" id="eSet" hidden></p><button class="pri full">Guardar</button>
+<label for="sCur">Símbolo de moneda<input id="sCur" maxlength="4" autocomplete="off"></label><label for="sPet">Nombre de la mascota<input id="sPet" maxlength="20" autocomplete="off"></label>
+<label class="chk" for="sTips"><input type="checkbox" id="sTips">Mostrar sus consejos en las pantallas</label><p class="err" id="eSet" hidden></p><button class="pri full">Guardar</button>
 <div class="box"><h3>Respaldo</h3><p class="hint">Todo vive solo en este celular. Guarda una copia después de cada feria, por si lo pierdes o lo cambias.</p>
 <button type="button" class="sec full" id="mk">Preparar copia</button><label class="sec fileb" for="imp"><span>Recuperar desde una copia</span><input type="file" id="imp" accept=".json,application/json"></label>
 <p class="err" id="eBk" hidden></p><button type="button" class="pri full" id="impOk" hidden></button><p class="hint" id="off"></p></div></form></dialog>
-<script src="app.js"></script></body></html>
+<script src="mascota.js"></script><script src="app.js"></script></body></html>

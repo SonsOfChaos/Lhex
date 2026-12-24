@@ -104,3 +104,15 @@ dialog input:not([type=file]),select{height:50px;border:2px solid var(--line);bo
 dialog form{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 .pays{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:2px solid currentColor}.pays .money{display:block;font-size:26px;overflow-wrap:anywhere}
 .acts{display:flex;justify-content:flex-end;flex-wrap:wrap}
+.pet{display:block;width:100%;height:auto;overflow:visible}
+.petB{flex:none;width:62px;padding:0;min-height:48px}
+.say{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;margin-bottom:14px}
+.bub{position:relative;background:var(--mat);border-radius:18px;padding:12px 16px}.bub p{margin:0}.bub p+p{margin-top:10px}.bub .lnk{padding:0;margin-bottom:-8px}
+.bub:before{content:"";position:absolute;left:-9px;top:calc(50% - 9px);border:9px solid transparent;border-left:0;border-right-color:var(--mat)}
+.pad{padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));display:grid;gap:14px}.pad .say{margin:0}.pad h3{font-size:19px}
+#gList .fold{width:100%;min-height:52px}#gList .fold b{font-size:18px}#gList ol{margin:0 0 14px;padding-left:34px;display:grid;gap:6px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}dialog .chk input{width:24px;height:24px;flex:none;accent-color:var(--hot)}
+#toastP{flex:none;width:54px;margin-block:-14px 0}#toast span{flex:1}
+.nada{display:grid;justify-items:center;text-align:center;margin-top:18px}.nada .pet{width:150px}
+.blink{transform-box:fill-box;transform-origin:center;animation:blink 5s infinite}@keyframes blink{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){.blink{animation:none}}
